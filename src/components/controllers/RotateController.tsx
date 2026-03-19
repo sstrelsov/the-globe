@@ -1,4 +1,3 @@
-import { a, useSpring } from "@react-spring/three";
 import { useFrame } from "@react-three/fiber";
 import React, {
   forwardRef,
@@ -8,6 +7,8 @@ import React, {
 } from "react";
 import { useDrag } from "react-use-gesture";
 import * as THREE from "three";
+
+const LERP_FACTOR = 0.05;
 
 // We define an interface for methods we expose via ref
 export interface RotateControllerHandle {
@@ -30,23 +31,15 @@ const RotateController = forwardRef<
   RotateControllerProps
 >(function RotateController({ children, rotationSpeed = 0.02 }, ref) {
   const groupRef = useRef<THREE.Group>(null);
-  const rotationRef = useRef(new THREE.Euler(0, 0, 0));
-
-  // Spring state
-  const [springs, api] = useSpring(() => ({
-    rotation: [0, 0, 0],
-    config: { tension: 50, friction: 20 },
-  }));
+  const currentRotation = useRef(new THREE.Euler(0, 0, 0));
+  const targetRotation = useRef(new THREE.Euler(0, 0, 0));
 
   const [isDragging, setIsDragging] = useState(false);
 
   // Expose an imperative handle so other components can programmatically rotate this group
   useImperativeHandle(ref, () => ({
     animateToRotation: (x: number, y: number, z: number) => {
-      // Update rotationRef to the new target
-      rotationRef.current.set(x, y, z);
-      // Animate with react-spring
-      api.start({ rotation: [x, y, z] });
+      targetRotation.current.set(x, y, z);
     },
   }));
 
@@ -54,48 +47,55 @@ const RotateController = forwardRef<
   const bind = useDrag(({ delta: [dx, dy], active }) => {
     setIsDragging(active);
 
-    if (active && groupRef.current) {
-      // Adjust rotationRef by drag delta
+    if (active) {
       const factor = 0.005;
-      rotationRef.current.x += dy * factor;
-      rotationRef.current.y += dx * factor;
+      targetRotation.current.x += dy * factor;
+      targetRotation.current.y += dx * factor;
 
       // Clamp vertical rotation to prevent flipping
-      rotationRef.current.x = THREE.MathUtils.clamp(
-        rotationRef.current.x,
+      targetRotation.current.x = THREE.MathUtils.clamp(
+        targetRotation.current.x,
         -Math.PI / 2,
         Math.PI / 2
       );
-
-      // Update react-spring
-      api.start({
-        rotation: [
-          rotationRef.current.x,
-          rotationRef.current.y,
-          rotationRef.current.z,
-        ],
-      });
     }
   });
 
-  // Auto-rotate the globe if not dragging
+  // Auto-rotate + lerp towards target
   useFrame((_, delta) => {
     if (!isDragging) {
-      rotationRef.current.y += rotationSpeed * delta;
-      api.start({
-        rotation: [
-          rotationRef.current.x,
-          rotationRef.current.y,
-          rotationRef.current.z,
-        ],
-      });
+      targetRotation.current.y += rotationSpeed * delta;
+    }
+
+    currentRotation.current.x = THREE.MathUtils.lerp(
+      currentRotation.current.x,
+      targetRotation.current.x,
+      LERP_FACTOR
+    );
+    currentRotation.current.y = THREE.MathUtils.lerp(
+      currentRotation.current.y,
+      targetRotation.current.y,
+      LERP_FACTOR
+    );
+    currentRotation.current.z = THREE.MathUtils.lerp(
+      currentRotation.current.z,
+      targetRotation.current.z,
+      LERP_FACTOR
+    );
+
+    if (groupRef.current) {
+      groupRef.current.rotation.set(
+        currentRotation.current.x,
+        currentRotation.current.y,
+        currentRotation.current.z
+      );
     }
   });
 
   return (
-    <a.group ref={groupRef} {...(bind() as any)} rotation={springs.rotation}>
+    <group ref={groupRef} {...(bind() as any)}>
       {children}
-    </a.group>
+    </group>
   );
 });
 

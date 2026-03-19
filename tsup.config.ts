@@ -11,7 +11,6 @@ export default defineConfig({
     "three",
     "@react-three/fiber",
     "@react-three/drei",
-    "@react-spring/three",
     "gsap",
     "react-use-gesture",
   ],

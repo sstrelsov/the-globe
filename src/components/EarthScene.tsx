@@ -1,4 +1,3 @@
-import { a } from "@react-spring/three";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useRef } from "react";
@@ -121,7 +120,7 @@ const EarthScene = ({
             focusIso={focusIso}
           >
             <RotateController ref={rotateControllerRef} rotationSpeed={0.02}>
-              <a.group ref={globeRef} visible={!isLoading}>
+              <group ref={globeRef} visible={!isLoading}>
                 <BaseSphere
                   radius={EARTH_RADIUS - 1}
                   color="#533f7b"
@@ -169,7 +168,7 @@ const EarthScene = ({
                     markerSize={1}
                   />
                 )}
-              </a.group>
+              </group>
             </RotateController>
           </FocusController>
         </Suspense>

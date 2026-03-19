@@ -1,4 +1,3 @@
-import { a, useSpring } from "@react-spring/three";
 import { useFrame, useThree } from "@react-three/fiber";
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -9,6 +8,8 @@ const FULL_EARTH_SCALE = 1;
 const FOUR_FIFTHS_EARTH_SCALE = 0.8;
 const SEVEN_TENTHS_EARTH_SCALE = 0.7;
 const THREE_FIFTHS_EARTH_SCALE = 0.6;
+
+const LERP_FACTOR = 0.05;
 
 interface SceneScaleAndOffsetsProps {
   children: React.ReactNode;
@@ -29,34 +30,16 @@ const ScaleOffsetController = ({ children }: SceneScaleAndOffsetsProps) => {
   const isLgUp = useAtOrAboveBreakpoint("lg");
   const isXLUp = useAtOrAboveBreakpoint("xl");
 
-  // Camera offset based on breakpoints
-  const [{ offsetX, offsetY }, offsetApi] = useSpring(() => ({
-    offsetX: 0,
-    offsetY: 0,
-    config: { tension: 170, friction: 26 },
-  }));
+  // Camera offset refs
+  const offsetXRef = useRef(0);
+  const offsetYRef = useRef(0);
+  const targetOffsetXRef = useRef(0);
+  const targetOffsetYRef = useRef(0);
 
   useEffect(() => {
-    const newOffsetX = isLgUp ? size.width * 0.2 : 0;
-    const newOffsetY = isSmUp ? 0 : size.height * 0.07;
-
-    offsetApi.start({
-      offsetX: newOffsetX,
-      offsetY: newOffsetY,
-    });
-  }, [size, isXLUp, isSmUp, offsetApi]);
-
-  useFrame(() => {
-    camera.setViewOffset(
-      size.width,
-      size.height,
-      offsetX.get(),
-      offsetY.get(),
-      size.width,
-      size.height
-    );
-    camera.updateProjectionMatrix();
-  });
+    targetOffsetXRef.current = isLgUp ? size.width * 0.2 : 0;
+    targetOffsetYRef.current = isSmUp ? 0 : size.height * 0.07;
+  }, [size, isXLUp, isSmUp, isLgUp]);
 
   // Decide target scale from breakpoints
   let targetScale = FULL_EARTH_SCALE;
@@ -70,21 +53,46 @@ const ScaleOffsetController = ({ children }: SceneScaleAndOffsetsProps) => {
     targetScale = THREE_FIFTHS_EARTH_SCALE;
   }
 
-  const [{ scale }, scaleApi] = useSpring(() => ({
-    scale: INITIAL_EARTH_SCALE,
-    config: { mass: 1, tension: 120, friction: 30 },
-  }));
+  // Scale refs
+  const scaleRef = useRef(INITIAL_EARTH_SCALE);
+  const targetScaleRef = useRef(targetScale);
+  targetScaleRef.current = targetScale;
 
-  // Whenever breakpoints change, we animate to a new scale
-  useEffect(() => {
-    scaleApi.start({ scale: targetScale });
-  }, [targetScale, scaleApi]);
+  useFrame(() => {
+    // Lerp offset
+    offsetXRef.current = THREE.MathUtils.lerp(
+      offsetXRef.current,
+      targetOffsetXRef.current,
+      LERP_FACTOR
+    );
+    offsetYRef.current = THREE.MathUtils.lerp(
+      offsetYRef.current,
+      targetOffsetYRef.current,
+      LERP_FACTOR
+    );
 
-  return (
-    <a.group ref={groupRef} scale={scale}>
-      {children}
-    </a.group>
-  );
+    camera.setViewOffset(
+      size.width,
+      size.height,
+      offsetXRef.current,
+      offsetYRef.current,
+      size.width,
+      size.height
+    );
+    camera.updateProjectionMatrix();
+
+    // Lerp scale
+    scaleRef.current = THREE.MathUtils.lerp(
+      scaleRef.current,
+      targetScaleRef.current,
+      LERP_FACTOR
+    );
+    if (groupRef.current) {
+      groupRef.current.scale.setScalar(scaleRef.current);
+    }
+  });
+
+  return <group ref={groupRef}>{children}</group>;
 };
 
 export default ScaleOffsetController;

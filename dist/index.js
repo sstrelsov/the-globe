@@ -1,5 +1,4 @@
 // src/components/EarthScene.tsx
-import { a as a3 } from "@react-spring/three";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useRef as useRef9 } from "react";
@@ -169,7 +168,6 @@ var FocusController = ({
 var FocusController_default = FocusController;
 
 // src/components/controllers/RotateController.tsx
-import { a, useSpring } from "@react-spring/three";
 import { useFrame } from "@react-three/fiber";
 import {
   forwardRef,
@@ -180,66 +178,72 @@ import {
 import { useDrag } from "react-use-gesture";
 import * as THREE4 from "three";
 import { jsx as jsx2 } from "react/jsx-runtime";
+var LERP_FACTOR = 0.05;
 var RotateController = forwardRef(function RotateController2({ children, rotationSpeed = 0.02 }, ref) {
   const groupRef = useRef(null);
-  const rotationRef = useRef(new THREE4.Euler(0, 0, 0));
-  const [springs, api] = useSpring(() => ({
-    rotation: [0, 0, 0],
-    config: { tension: 50, friction: 20 }
-  }));
+  const currentRotation = useRef(new THREE4.Euler(0, 0, 0));
+  const targetRotation = useRef(new THREE4.Euler(0, 0, 0));
   const [isDragging, setIsDragging] = useState2(false);
   useImperativeHandle(ref, () => ({
     animateToRotation: (x, y, z) => {
-      rotationRef.current.set(x, y, z);
-      api.start({ rotation: [x, y, z] });
+      targetRotation.current.set(x, y, z);
     }
   }));
   const bind = useDrag(({ delta: [dx, dy], active }) => {
     setIsDragging(active);
-    if (active && groupRef.current) {
+    if (active) {
       const factor = 5e-3;
-      rotationRef.current.x += dy * factor;
-      rotationRef.current.y += dx * factor;
-      rotationRef.current.x = THREE4.MathUtils.clamp(
-        rotationRef.current.x,
+      targetRotation.current.x += dy * factor;
+      targetRotation.current.y += dx * factor;
+      targetRotation.current.x = THREE4.MathUtils.clamp(
+        targetRotation.current.x,
         -Math.PI / 2,
         Math.PI / 2
       );
-      api.start({
-        rotation: [
-          rotationRef.current.x,
-          rotationRef.current.y,
-          rotationRef.current.z
-        ]
-      });
     }
   });
   useFrame((_, delta) => {
     if (!isDragging) {
-      rotationRef.current.y += rotationSpeed * delta;
-      api.start({
-        rotation: [
-          rotationRef.current.x,
-          rotationRef.current.y,
-          rotationRef.current.z
-        ]
-      });
+      targetRotation.current.y += rotationSpeed * delta;
+    }
+    currentRotation.current.x = THREE4.MathUtils.lerp(
+      currentRotation.current.x,
+      targetRotation.current.x,
+      LERP_FACTOR
+    );
+    currentRotation.current.y = THREE4.MathUtils.lerp(
+      currentRotation.current.y,
+      targetRotation.current.y,
+      LERP_FACTOR
+    );
+    currentRotation.current.z = THREE4.MathUtils.lerp(
+      currentRotation.current.z,
+      targetRotation.current.z,
+      LERP_FACTOR
+    );
+    if (groupRef.current) {
+      groupRef.current.rotation.set(
+        currentRotation.current.x,
+        currentRotation.current.y,
+        currentRotation.current.z
+      );
     }
   });
-  return /* @__PURE__ */ jsx2(a.group, { ref: groupRef, ...bind(), rotation: springs.rotation, children });
+  return /* @__PURE__ */ jsx2("group", { ref: groupRef, ...bind(), children });
 });
 var RotateController_default = RotateController;
 
 // src/components/controllers/ScaleOffsetController.tsx
-import { a as a2, useSpring as useSpring2 } from "@react-spring/three";
 import { useFrame as useFrame2, useThree } from "@react-three/fiber";
 import { useEffect as useEffect3, useRef as useRef2 } from "react";
+import * as THREE5 from "three";
 import { jsx as jsx3 } from "react/jsx-runtime";
 var INITIAL_EARTH_SCALE = 0.55;
 var FULL_EARTH_SCALE = 1;
 var FOUR_FIFTHS_EARTH_SCALE = 0.8;
 var SEVEN_TENTHS_EARTH_SCALE = 0.7;
 var THREE_FIFTHS_EARTH_SCALE = 0.6;
+var LERP_FACTOR2 = 0.05;
 var ScaleOffsetController = ({ children }) => {
   const { camera, size } = useThree();
   const groupRef = useRef2(null);
@@ -248,30 +252,14 @@ var ScaleOffsetController = ({ children }) => {
   const isMdUp = breakpoint_default("md");
   const isLgUp = breakpoint_default("lg");
   const isXLUp = breakpoint_default("xl");
-  const [{ offsetX, offsetY }, offsetApi] = useSpring2(() => ({
-    offsetX: 0,
-    offsetY: 0,
-    config: { tension: 170, friction: 26 }
-  }));
+  const offsetXRef = useRef2(0);
+  const offsetYRef = useRef2(0);
+  const targetOffsetXRef = useRef2(0);
+  const targetOffsetYRef = useRef2(0);
   useEffect3(() => {
-    const newOffsetX = isLgUp ? size.width * 0.2 : 0;
-    const newOffsetY = isSmUp ? 0 : size.height * 0.07;
-    offsetApi.start({
-      offsetX: newOffsetX,
-      offsetY: newOffsetY
-    });
-  }, [size, isXLUp, isSmUp, offsetApi]);
-  useFrame2(() => {
-    camera.setViewOffset(
-      size.width,
-      size.height,
-      offsetX.get(),
-      offsetY.get(),
-      size.width,
-      size.height
-    );
-    camera.updateProjectionMatrix();
-  });
+    targetOffsetXRef.current = isLgUp ? size.width * 0.2 : 0;
+    targetOffsetYRef.current = isSmUp ? 0 : size.height * 0.07;
+  }, [size, isXLUp, isSmUp, isLgUp]);
   let targetScale = FULL_EARTH_SCALE;
   if (isXLUp) {
     targetScale = FULL_EARTH_SCALE;
@@ -282,14 +270,43 @@ var ScaleOffsetController = ({ children }) => {
   } else {
     targetScale = THREE_FIFTHS_EARTH_SCALE;
   }
-  const [{ scale }, scaleApi] = useSpring2(() => ({
-    scale: INITIAL_EARTH_SCALE,
-    config: { mass: 1, tension: 120, friction: 30 }
-  }));
-  useEffect3(() => {
-    scaleApi.start({ scale: targetScale });
-  }, [targetScale, scaleApi]);
-  return /* @__PURE__ */ jsx3(a2.group, { ref: groupRef, scale, children });
+  const scaleRef = useRef2(INITIAL_EARTH_SCALE);
+  const targetScaleRef = useRef2(targetScale);
+  targetScaleRef.current = targetScale;
+  useFrame2(() => {
+    offsetXRef.current = THREE5.MathUtils.lerp(
+      offsetXRef.current,
+      targetOffsetXRef.current,
+      LERP_FACTOR2
+    );
+    offsetYRef.current = THREE5.MathUtils.lerp(
+      offsetYRef.current,
+      targetOffsetYRef.current,
+      LERP_FACTOR2
+    );
+    camera.setViewOffset(
+      size.width,
+      size.height,
+      offsetXRef.current,
+      offsetYRef.current,
+      size.width,
+      size.height
+    );
+    camera.updateProjectionMatrix();
+    scaleRef.current = THREE5.MathUtils.lerp(
+      scaleRef.current,
+      targetScaleRef.current,
+      LERP_FACTOR2
+    );
+    if (groupRef.current) {
+      groupRef.current.scale.setScalar(scaleRef.current);
+    }
+    if (!ScaleOffsetController._t || Date.now() - ScaleOffsetController._t > 500) {
+      ScaleOffsetController._t = Date.now();
+      console.log(`[SOC] scale=${scaleRef.current.toFixed(3)} target=${targetScaleRef.current} camDist=${camera.position.length().toFixed(0)} oX=${offsetXRef.current.toFixed(0)} canvas=${size.width}x${size.height}`);
+    }
+  });
+  return /* @__PURE__ */ jsx3("group", { ref: groupRef, children });
 };
 var ScaleOffsetController_default = ScaleOffsetController;
 
@@ -300,12 +317,12 @@ import { v4 as uuidv4 } from "uuid";
 // src/components/layers/arcs/ArcLight.tsx
 import { useFrame as useFrame4 } from "@react-three/fiber";
 import { useMemo, useRef as useRef4, useState as useState4 } from "react";
-import * as THREE6 from "three";
+import * as THREE7 from "three";
 
 // src/components/layers/arcs/LandingEffect.tsx
 import { useFrame as useFrame3 } from "@react-three/fiber";
 import { useEffect as useEffect4, useRef as useRef3, useState as useState3 } from "react";
-import * as THREE5 from "three";
+import * as THREE6 from "three";
 import { jsx as jsx4, jsxs } from "react/jsx-runtime";
 var LandingEffect = ({ position, color, onDone }) => {
   const groupRef = useRef3(null);
@@ -319,8 +336,8 @@ var LandingEffect = ({ position, color, onDone }) => {
   useEffect4(() => {
     if (position.lengthSq() === 0) return;
     const normal = position.clone().normalize();
-    const zAxis = new THREE5.Vector3(0, 0, 1);
-    const quat = new THREE5.Quaternion().setFromUnitVectors(zAxis, normal);
+    const zAxis = new THREE6.Vector3(0, 0, 1);
+    const quat = new THREE6.Quaternion().setFromUnitVectors(zAxis, normal);
     groupRef.current.quaternion.copy(quat);
   }, [position]);
   useFrame3(() => {
@@ -367,7 +384,7 @@ var LandingEffect = ({ position, color, onDone }) => {
               color,
               transparent: true,
               opacity: ringOpacity,
-              side: THREE5.DoubleSide,
+              side: THREE6.DoubleSide,
               depthTest: true
             }
           )
@@ -380,7 +397,7 @@ var LandingEffect_default = LandingEffect;
 
 // src/components/layers/arcs/ArcLight.tsx
 import { Fragment as Fragment2, jsx as jsx5, jsxs as jsxs2 } from "react/jsx-runtime";
-var PartialCurve = class extends THREE6.Curve {
+var PartialCurve = class extends THREE7.Curve {
   constructor(baseCurve, minT, maxT) {
     super();
     this.baseCurve = baseCurve;
@@ -417,16 +434,16 @@ var Arc = ({
     [endLat, endLon, radius]
   );
   const fullCurve = useMemo(() => {
-    const midPoint = new THREE6.Vector3().addVectors(startVec, endVec).multiplyScalar(0.5);
+    const midPoint = new THREE7.Vector3().addVectors(startVec, endVec).multiplyScalar(0.5);
     const distance = startVec.distanceTo(endVec);
     const arcHeight = distance;
     midPoint.setLength(midPoint.length() + arcHeight);
-    const control1 = new THREE6.Vector3().lerpVectors(startVec, midPoint, 0.25);
-    const control2 = new THREE6.Vector3().lerpVectors(startVec, midPoint, 0.75);
-    return new THREE6.CubicBezierCurve3(startVec, control1, control2, endVec);
+    const control1 = new THREE7.Vector3().lerpVectors(startVec, midPoint, 0.25);
+    const control2 = new THREE7.Vector3().lerpVectors(startVec, midPoint, 0.75);
+    return new THREE7.CubicBezierCurve3(startVec, control1, control2, endVec);
   }, [startVec, endVec]);
   const tubeGeometry = useMemo(() => {
-    return new THREE6.TubeGeometry(fullCurve, 64, 0.5, 8, false);
+    return new THREE7.TubeGeometry(fullCurve, 64, 0.5, 8, false);
   }, [fullCurve]);
   useMemo(() => {
     geometryRef.current = tubeGeometry;
@@ -465,7 +482,7 @@ var Arc = ({
       } else {
         meshRef.current.visible = true;
         const partialCurve = new PartialCurve(fullCurve, startParam, endParam);
-        const newGeom = new THREE6.TubeGeometry(partialCurve, 64, 0.5, 8, false);
+        const newGeom = new THREE7.TubeGeometry(partialCurve, 64, 0.5, 8, false);
         if (meshRef.current.geometry) {
           meshRef.current.geometry.dispose();
         }
@@ -618,7 +635,7 @@ function ArcGroup({
 
 // src/components/layers/Atmosphere.tsx
 import { useRef as useRef6 } from "react";
-import * as THREE7 from "three";
+import * as THREE8 from "three";
 import { jsx as jsx7, jsxs as jsxs3 } from "react/jsx-runtime";
 var SEGMENTS = 128;
 var Atmosphere = ({
@@ -669,15 +686,15 @@ var Atmosphere = ({
           }
         `,
         uniforms: {
-          uColor: { value: new THREE7.Color(color) },
+          uColor: { value: new THREE8.Color(color) },
           uIntensity: { value: intensity },
           uOpacity: { value: opacity },
           uPower: { value: power }
         },
         transparent: true,
-        side: THREE7.BackSide,
+        side: THREE8.BackSide,
         depthWrite: false,
-        blending: THREE7.AdditiveBlending
+        blending: THREE8.AdditiveBlending
       }
     )
   ] });
@@ -716,22 +733,22 @@ import { useMemo as useMemo3 } from "react";
 // src/components/layers/helpers/CityMarker.tsx
 import { useFrame as useFrame5 } from "@react-three/fiber";
 import { useEffect as useEffect6, useMemo as useMemo2, useRef as useRef7 } from "react";
-import * as THREE8 from "three";
+import * as THREE9 from "three";
 import { jsx as jsx9, jsxs as jsxs5 } from "react/jsx-runtime";
 var CityMarker = ({ position, color, markerSize }) => {
   const groupRef = useRef7(null);
   const normal = useMemo2(() => position.clone().normalize(), [position]);
   useEffect6(() => {
     if (!groupRef.current) return;
-    const zAxis = new THREE8.Vector3(0, 0, 1);
-    const quat = new THREE8.Quaternion().setFromUnitVectors(zAxis, normal);
+    const zAxis = new THREE9.Vector3(0, 0, 1);
+    const quat = new THREE9.Quaternion().setFromUnitVectors(zAxis, normal);
     groupRef.current.quaternion.copy(quat);
     groupRef.current.position.copy(position);
   }, [normal, position]);
   return /* @__PURE__ */ jsxs5("group", { ref: groupRef, children: [
     /* @__PURE__ */ jsxs5("mesh", { children: [
       /* @__PURE__ */ jsx9("circleGeometry", { args: [markerSize, 32] }),
-      /* @__PURE__ */ jsx9("meshBasicMaterial", { color, side: THREE8.DoubleSide })
+      /* @__PURE__ */ jsx9("meshBasicMaterial", { color, side: THREE9.DoubleSide })
     ] }),
     /* @__PURE__ */ jsx9(PulseRing, { baseRadius: markerSize * 1, color })
   ] });
@@ -770,7 +787,7 @@ function PulseRing({
         color,
         transparent: true,
         opacity: 1,
-        side: THREE8.DoubleSide
+        side: THREE9.DoubleSide
       }
     )
   ] });
@@ -956,7 +973,7 @@ var LandDots_default = LandDots;
 
 // src/components/SceneHelpers.tsx
 import { useEffect as useEffect8 } from "react";
-import * as THREE9 from "three";
+import * as THREE10 from "three";
 import { Fragment as Fragment5, jsx as jsx12, jsxs as jsxs7 } from "react/jsx-runtime";
 var SceneHelpers = ({ axesHelperRef, cameraRef }) => {
   useEffect8(() => {
@@ -969,19 +986,19 @@ var SceneHelpers = ({ axesHelperRef, cameraRef }) => {
       "primitive",
       {
         ref: axesHelperRef,
-        object: new THREE9.AxesHelper(500).setColors("red", "white", "blue")
+        object: new THREE10.AxesHelper(500).setColors("red", "white", "blue")
       }
     ),
     /* @__PURE__ */ jsx12("gridHelper", { args: [1e3, 50] }),
     /* @__PURE__ */ jsx12(
       "primitive",
       {
-        object: new THREE9.BoxHelper(
-          new THREE9.Mesh(new THREE9.SphereGeometry(EARTH_RADIUS))
+        object: new THREE10.BoxHelper(
+          new THREE10.Mesh(new THREE10.SphereGeometry(EARTH_RADIUS))
         )
       }
     ),
-    cameraRef.current && /* @__PURE__ */ jsx12("primitive", { object: new THREE9.CameraHelper(cameraRef.current) }),
+    cameraRef.current && /* @__PURE__ */ jsx12("primitive", { object: new THREE10.CameraHelper(cameraRef.current) }),
     /* @__PURE__ */ jsx12("polarGridHelper", { args: [EARTH_RADIUS, 16, 8, 64] })
   ] });
 };
@@ -1108,7 +1125,7 @@ var EarthScene = ({
             rotateControllerRef,
             dots,
             focusIso,
-            children: /* @__PURE__ */ jsx13(RotateController_default, { ref: rotateControllerRef, rotationSpeed: 0.02, children: /* @__PURE__ */ jsxs8(a3.group, { ref: globeRef, visible: !isLoading, children: [
+            children: /* @__PURE__ */ jsx13(RotateController_default, { ref: rotateControllerRef, rotationSpeed: 0.02, children: /* @__PURE__ */ jsxs8("group", { ref: globeRef, visible: !isLoading, children: [
               /* @__PURE__ */ jsx13(
                 BaseSphere_default,
                 {
